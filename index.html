@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupplyLedger — Supply Chain DApp</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   ROOT & RESET
+═══════════════════════════════════════════ */
+:root {
+  --bg:       #0d1713;
+  --surface:  #14221d;
+  --s2:       #1b2e27;
+  --s3:       #233a31;
+  --border:   #315245;  
+  --border2:  #3f6757;
+  --cyan:     #58d68d;
+  --cyan2:    #3cae70;
+  --green:    #77e7a7;
+  --red:      #df6b7f;
+  --orange:   #d89b54;
+  --yellow:   #c7ac57;
+  --purple:   #4bb58a;
+  --text:     #e7f4ee;
+  --muted:    #89ad9f;
+  --muted2:   #a9c6bb;
+  --mono:     'IBM Plex Mono', monospace;
+  --display:  'Sora', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  font-family:var(--display);
+  background:
+    radial-gradient(circle at 14% 8%, rgba(88,214,141,.15), transparent 36%),
+    radial-gradient(circle at 88% 84%, rgba(75,181,138,.12), transparent 42%),
+    linear-gradient(180deg, #0d1713 0%, #101d17 58%, #14241d 100%);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  line-height:1.65;
+  font-size:16px;
+}
+a{color:var(--cyan);text-decoration:none;}
+input,select,textarea{font-family:var(--mono);}
+button{font-family:var(--display);cursor:pointer;}
+ 
+/* ═══════════════════════════════════════════
+   BACKGROUND EFFECT
+═══════════════════════════════════════════ */
+.bg-grid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(93,131,116,.1) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(93,131,116,.1) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:linear-gradient(180deg, rgba(0,0,0,.5), transparent 92%);
+}
+.bg-glow{
+  position:fixed;top:-200px;right:-200px;
+  width:600px;height:600px;
+  background:radial-gradient(circle,rgba(88,214,141,.2) 0%,transparent 72%);
+  pointer-events:none;z-index:0;
+}
+.bg-glow2{
+  position:fixed;bottom:-200px;left:-100px;
+  width:500px;height:500px;
+  background:radial-gradient(circle,rgba(75,181,138,.16) 0%,transparent 72%);
+  pointer-events:none;z-index:0;
+}
+ 
+/* ═══════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════ */
+#app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;}
+ 
+/* ── TOPBAR ── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;height:60px;
+  background:linear-gradient(180deg, rgba(20,34,29,.94), rgba(17,30,25,.92));
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(16px);
+  position:sticky;top:0;z-index:200;
+  flex-shrink:0;
+  box-shadow:0 14px 30px rgba(5,12,9,.45);
+}
+.topbar-logo{
+  display:flex;align-items:center;gap:10px;
+  font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:1px;
+  text-transform:uppercase;
+}
+.logo-hex{
+  width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--cyan),var(--purple));
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  font-size:13px;font-weight:700;color:#fff;
+}
+.topbar-logo span{color:var(--cyan);}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+ 
+.chip{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 14px;border-radius:6px;
+  background:linear-gradient(180deg, rgba(35,55,47,.9), rgba(28,45,38,.9));
+  border:1px solid var(--border);
+  font-family:var(--mono);font-size:12px;color:var(--muted2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 8px 16px rgba(5,12,9,.32);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--red);transition:all .4s;}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green);}
+ 
+/* ── BODY LAYOUT ── */
+.body-wrap{display:flex;flex:1;height:calc(100vh - 60px);}
+ 
+/* ── SIDEBAR ── */
+.sidebar{
+  width:240px;flex-shrink:0;
+  border-right:1px solid var(--border);
+  background:linear-gradient(180deg, rgba(22,36,31,.94), rgba(17,29,24,.86));
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+  padding:20px 0;
+}
+.sidebar-section{margin-bottom:8px;}
+.sidebar-header{
+  font-family:var(--mono);font-size:10px;font-weight:700;
+  color:var(--muted);letter-spacing:3px;text-transform:uppercase;
+  padding:0 18px 10px;
+}
+.role-item{
+  display:flex;align-items:center;gap:10px;
+  padding:11px 16px;margin:0 8px;
+  border-radius:8px;border:1px solid transparent;
+  cursor:pointer;transition:all .22s;
+}
+.role-item:hover{background:rgba(49,75,64,.7);transform:translateX(2px);}
+.role-item.active{background:rgba(57,88,74,.82);border-color:var(--cyan);box-shadow:0 10px 18px rgba(5,12,9,.35), inset 0 1px 0 rgba(255,255,255,.08);}
+.role-item.active .role-label{color:var(--cyan);}
+.role-avatar{
+  width:30px;height:30px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0;background:var(--s3);
+}
+.role-info-wrap{flex:1;min-width:0;}
+.role-label{font-weight:600;font-size:13px;letter-spacing:.3px;transition:color .2s;}
+.role-addr{
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.active-pip{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);flex-shrink:0;}
+ 
+.sidebar-divider{height:1px;background:var(--border);margin:14px 18px;}
+ 
+.net-info{padding:0 18px;}
+.net-row{
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  margin-bottom:6px;
+}
+.net-row span{color:var(--text);}
+ 
+/* ── MAIN CONTENT ── */
+.main{flex:1;overflow-y:auto;padding:28px 32px;}
+ 
+/* ═══════════════════════════════════════════
+   CONNECT SCREEN
+═══════════════════════════════════════════ */
+.connect-wrap{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100%;gap:28px;padding:60px 20px;text-align:center;
+}
+.connect-hex{
+  width:96px;height:96px;
+  background:linear-gradient(135deg,rgba(88,214,141,.2),rgba(75,181,138,.2));
+  border:1px solid rgba(88,214,141,.36);
+  border-radius:24px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:40px;
+  animation:pulse 3s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(88,214,141,.32);}50%{box-shadow:0 0 0 16px rgba(88,214,141,.0);}}
+.connect-title{font-size:40px;font-weight:700;letter-spacing:-1px;}
+.connect-title span{color:var(--cyan);}
+.connect-sub{font-family:var(--mono);font-size:12px;color:var(--muted2);max-width:380px;line-height:1.8;}
+/* ═══════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.4px;
+  text-transform:uppercase;padding:10px 22px;border-radius:8px;
+  border:1px solid transparent;cursor:pointer;transition:all .22s;white-space:nowrap;
+  box-shadow:0 8px 18px rgba(83,112,150,.2), inset 0 1px 0 rgba(255,255,255,.3);
+}
+.btn:disabled{opacity:.3;cursor:not-allowed;transform:none!important;box-shadow:none!important;}
+.btn-primary{background:linear-gradient(180deg, #64d999, #3cae70);color:#082618;border-color:#7ee2ab;}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 24px rgba(48,143,95,.34), inset 0 1px 0 rgba(255,255,255,.2);}
+.btn-success{background:linear-gradient(180deg, #35ba8e, #1ea57a);color:#fff;border-color:#48c89d;}
+.btn-success:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 24px rgba(44,153,116,.28), inset 0 1px 0 rgba(255,255,255,.2);}
+.btn-danger{background:linear-gradient(180deg, #df667b, #d14d65);color:#fff;border-color:#e27a8c;}
+.btn-danger:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 24px rgba(187,80,100,.26), inset 0 1px 0 rgba(255,255,255,.18);}
+.btn-warn{background:linear-gradient(180deg, #d39d58, #cb8a3c);color:#fff;border-color:#dbac6f;}
+.btn-warn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 24px rgba(166,122,65,.26), inset 0 1px 0 rgba(255,255,255,.18);}
+.btn-ghost{background:rgba(35,56,47,.8);color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan);background:rgba(48,75,63,.88);}
+.btn-sm{padding:8px 15px;font-size:12px;letter-spacing:.3px;}
+.btn-lg{padding:15px 34px;font-size:16px;}
+ 
+/* ═══════════════════════════════════════════
+   CARDS & LAYOUT COMPONENTS
+═══════════════════════════════════════════ */
+.card{
+  background:linear-gradient(165deg, rgba(28,46,39,.95), rgba(22,38,32,.94));
+  border:1px solid var(--border);
+  border-radius:14px;padding:22px;margin-bottom:18px;
+  transition:border-color .22s, transform .22s, box-shadow .22s;
+  box-shadow:0 14px 30px rgba(5,12,9,.36), inset 0 1px 0 rgba(255,255,255,.06);
+  transform-style:preserve-3d;
+}
+.card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 18px 36px rgba(5,12,9,.42), inset 0 1px 0 rgba(255,255,255,.09);}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;
+}
+.card-title{font-weight:700;font-size:18px;letter-spacing:.2px;display:flex;align-items:center;gap:8px;}
+ 
+.page-head{margin-bottom:26px;}
+.page-title{font-size:32px;font-weight:700;letter-spacing:-0.3px;margin-bottom:4px;}
+ 
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:22px;}
+.stat-box{
+  background:linear-gradient(170deg, rgba(35,56,47,.92), rgba(27,44,36,.92));
+  border:1px solid var(--border);border-radius:12px;
+  padding:18px;position:relative;overflow:hidden;
+  box-shadow:0 10px 22px rgba(5,12,9,.3), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.stat-box::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--accent-color,var(--cyan));
+}
+.stat-box::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(120deg, rgba(255,255,255,.08), transparent 35%);
+  pointer-events:none;
+}
+.stat-num{font-size:36px;font-weight:700;font-family:var(--mono);color:var(--accent-color,var(--cyan));line-height:1;}
+.stat-lbl{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-top:8px;}
+ 
+/* TABS */
+.tab-bar{
+  display:flex;gap:0;margin-bottom:22px;
+  border-bottom:1px solid var(--border);
+}
+.tab-btn{
+  font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.2px;
+  padding:10px 20px;background:none;border:none;color:var(--muted2);
+  cursor:pointer;transition:all .2s;
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  white-space:nowrap;
+}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+ 
+/* PRODUCT GRID */
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;}
+.p-card{
+  background:linear-gradient(165deg, rgba(35,56,47,.95), rgba(27,44,36,.95));
+  border:1px solid var(--border);
+  border-radius:14px;padding:20px;
+  cursor:pointer;transition:all .25s;
+  position:relative;overflow:hidden;
+  transform-style:preserve-3d;
+  box-shadow:0 12px 26px rgba(5,12,9,.33), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.p-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--sc,var(--cyan));transition:background .3s;
+}
+.p-card:hover{border-color:var(--sc,var(--cyan));transform:translateY(-6px) rotateX(3deg);box-shadow:0 18px 38px rgba(5,12,9,.42);}
+.p-card.flagged{border-color:var(--red)!important;background:rgba(255,51,85,.04);}
+.p-card.flagged::before{background:var(--red);}
+.p-id{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+.p-name{font-size:20px;font-weight:700;letter-spacing:.2px;margin-bottom:12px;}
+.p-owner{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;}
+.p-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px;}
+ 
+/* STATUS BADGE */
+.badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 10px;border-radius:20px;
+  font-family:var(--mono);font-size:10px;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;
+}
+.badge-dot{width:5px;height:5px;border-radius:50%;}
+ 
+.b-created    {background:rgba(139,92,246,.15);color:#a78bfa;}
+.b-qualitychecked{background:rgba(88,214,141,.14);color:var(--cyan);}
+.b-packed     {background:rgba(255,204,0,.12);color:var(--yellow);}
+.b-forshipment{background:rgba(255,124,42,.15);color:var(--orange);}
+.b-intransit  {background:rgba(255,124,42,.2);color:#ffaa55;}
+.b-delivered  {background:rgba(0,255,136,.1);color:var(--green);}
+.b-completed  {background:rgba(0,255,136,.18);color:#55ffaa;}
+.b-flagged    {background:rgba(255,51,85,.18);color:var(--red);}
+
+/* LIFECYCLE FLOW */
+.flow-card{
+  background:linear-gradient(180deg, rgba(88,214,141,.08), rgba(0,0,0,0));
+  border:1px solid rgba(88,214,141,.2);
+}
+.flow-strip{
+  display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;
+}
+.flow-step{
+  flex:1 1 150px;
+  min-width:150px;
+  background:linear-gradient(170deg, rgba(38,61,51,.9), rgba(29,48,40,.9));
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:12px 12px 10px;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 10px 20px rgba(5,12,9,.3), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.flow-step::after{
+  content:'→';
+  position:absolute;right:-2px;top:50%;transform:translateY(-50%);
+  color:var(--muted);font-size:18px;font-weight:700;opacity:.55;
+}
+.flow-step:last-child::after{display:none;}
+.flow-step.done{border-color:rgba(0,255,136,.28);background:rgba(0,255,136,.06);}
+.flow-step.current{border-color:rgba(88,214,141,.6);box-shadow:0 0 0 1px rgba(88,214,141,.2) inset;}
+.flow-step.locked{opacity:.55;}
+.flow-step .flow-kicker{
+  font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:6px;
+}
+.flow-step .flow-role{font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.flow-step .flow-action{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.5;}
+ 
+/* FORMS */
+.form-group{margin-bottom:16px;}
+.form-label{
+  display:block;font-family:var(--mono);font-size:10px;font-weight:700;
+  color:var(--muted2);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;
+}
+.form-input{
+  width:100%;background:var(--s3);
+  border:1px solid var(--border);border-radius:8px;
+  padding:11px 14px;font-family:var(--mono);font-size:12px;color:var(--text);
+  outline:none;transition:border-color .2s;
+}
+.form-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(88,214,141,.12);}
+.form-input::placeholder{color:var(--muted);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.form-hint{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:5px;}
+.form-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+.split-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.audit-log{max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--s3);}
+.audit-row{padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-family:var(--mono);font-size:10px;color:var(--muted2);}
+.audit-row:last-child{border-bottom:none;}
+.address-list{max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--s3);}
+.address-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.08);}
+.address-row:last-child{border-bottom:none;}
+ 
+/* ALERTS */
+.alert{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:13px 16px;border-radius:9px;margin-bottom:14px;
+  font-size:13px;font-weight:500;animation:alertIn .3s ease;
+}
+@keyframes alertIn{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+.alert-e{background:rgba(255,51,85,.1);border:1px solid rgba(255,51,85,.25);color:#ff7799;}
+.alert-s{background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.25);color:#55ffaa;}
+.alert-i{background:rgba(88,214,141,.1);border:1px solid rgba(88,214,141,.24);color:var(--green);}
+.alert-w{background:rgba(255,124,42,.08);border:1px solid rgba(255,124,42,.25);color:#ffaa66;}
+ 
+/* FLAGGED BANNER */
+.flag-banner{
+  background:rgba(255,51,85,.07);
+  border:1.5px solid rgba(255,51,85,.35);
+  border-radius:12px;padding:20px 24px;
+  text-align:center;margin-bottom:18px;
+}
+.flag-banner h3{color:var(--red);font-size:17px;margin-bottom:6px;}
+.flag-banner p{color:#ff7799;font-family:var(--mono);font-size:11px;}
+.flag-note{
+  margin-top:14px;
+  background:rgba(255,51,85,.06);
+  border:1px solid rgba(255,51,85,.22);
+  border-radius:10px;
+  padding:12px 14px;
+  text-align:left;
+}
+.flag-note .flag-note-label{
+  font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#ff99aa;margin-bottom:6px;
+}
+.flag-note .flag-note-text{font-family:var(--mono);font-size:11px;color:var(--text);line-height:1.7;white-space:pre-wrap;}
+.freeze-banner{
+  background:rgba(255,124,42,.08);
+  border:1.5px solid rgba(255,124,42,.35);
+  border-radius:12px;
+  padding:16px 18px;
+  margin-bottom:16px;
+}
+.freeze-banner h3{color:var(--orange);font-size:16px;margin-bottom:6px;}
+.freeze-banner p{color:#ffb377;font-family:var(--mono);font-size:11px;line-height:1.7;}
+.evidence-section{margin-top:18px;}
+.evidence-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;}
+.evidence-card{
+  background:var(--s3);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:12px 14px;
+}
+.evidence-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px;}
+.evidence-kind{font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);}
+.evidence-time{font-family:var(--mono);font-size:9px;color:var(--muted);text-align:right;}
+.evidence-title{font-size:13px;font-weight:700;margin-bottom:6px;}
+.evidence-meta{font-family:var(--mono);font-size:10px;color:var(--muted2);line-height:1.7;word-break:break-word;}
+.proof-box{
+  margin-top:10px;
+  padding:10px 12px;
+  border-radius:8px;
+  border:1px solid rgba(88,214,141,.2);
+  background:rgba(88,214,141,.06);
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--text);
+  word-break:break-all;
+}
+.receipt-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  margin-top:10px;
+  padding:4px 9px;border-radius:999px;
+  background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.2);
+  font-family:var(--mono);font-size:9px;color:#8affc2;
+}
+ 
+/* TIMELINE */
+.timeline{position:relative;padding-left:30px;}
+.timeline::before{
+  content:'';position:absolute;left:8px;top:12px;bottom:12px;
+  width:1.5px;background:linear-gradient(to bottom,var(--cyan),var(--purple));opacity:.25;
+}
+.tl-item{
+  position:relative;padding-bottom:22px;
+  animation:tlIn .4s ease both;
+}
+@keyframes tlIn{from{opacity:0;transform:translateX(-12px);}to{opacity:1;transform:none;}}
+.tl-dot{
+  position:absolute;left:-30px;top:6px;
+  width:18px;height:18px;border-radius:50%;border:2px solid;
+  background:var(--bg);display:flex;align-items:center;justify-content:center;
+}
+.tl-dot-inner{width:7px;height:7px;border-radius:50%;}
+.tl-content{
+  background:linear-gradient(170deg, rgba(41,64,54,.9), rgba(31,49,41,.9));border:1px solid var(--border);
+  border-radius:10px;padding:14px 16px;
+  box-shadow:0 10px 20px rgba(5,12,9,.3), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.tl-status{font-weight:600;font-size:13px;margin-bottom:7px;}
+.tl-addr{font-family:var(--mono);font-size:10px;color:var(--muted2);margin-bottom:3px;}
+.tl-time{font-family:var(--mono);font-size:10px;color:var(--muted);}
+ 
+/* EMPTY STATE */
+.empty{text-align:center;padding:60px 20px;}
+.empty-icon{font-size:44px;margin-bottom:14px;}
+.empty h3{font-size:18px;margin-bottom:8px;}
+.empty p{font-family:var(--mono);font-size:12px;color:var(--muted);}
+ 
+/* SPINNER */
+.spin{
+  display:inline-block;width:13px;height:13px;
+  border:2px solid rgba(255,255,255,.2);
+  border-top-color:currentColor;border-radius:50%;
+  animation:spinner .6s linear infinite;
+}
+@keyframes spinner{to{transform:rotate(360deg);}}
+ 
+/* HASH BOX */
+.hash-box{
+  font-family:var(--mono);font-size:10px;color:var(--muted2);
+  word-break:break-all;background:var(--s3);
+  padding:8px 12px;border-radius:7px;border:1px solid var(--border);margin-top:8px;
+}
+ 
+/* MODAL */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);
+  display:flex;align-items:center;justify-content:center;
+  z-index:500;backdrop-filter:blur(6px);
+  animation:mbIn .2s ease;
+}
+@keyframes mbIn{from{opacity:0;}to{opacity:1;}}
+.modal-box{
+  background:linear-gradient(170deg, rgba(30,48,40,.96), rgba(23,38,32,.96));border:1px solid var(--border2);
+  border-radius:18px;padding:30px;
+  width:92%;max-width:580px;max-height:85vh;
+  overflow-y:auto;animation:mboxIn .25s ease;
+  box-shadow:0 28px 60px rgba(4,8,14,.55), inset 0 1px 0 rgba(255,255,255,.06);
+}
+@keyframes mboxIn{from{opacity:0;transform:scale(.95);}to{opacity:1;transform:none;}}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;}
+.modal-title{font-size:19px;font-weight:700;letter-spacing:-.3px;}
+.modal-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;padding:4px;transition:color .2s;}
+.modal-x:hover{color:var(--text);}
+ 
+/* LOADING BAR */
+.loading-overlay{
+  position:fixed;inset:0;background:rgba(10,20,16,.9);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:999;gap:20px;
+}
+.loading-text{font-family:var(--mono);font-size:13px;color:var(--cyan);}
+.loading-bar{width:200px;height:2px;background:var(--border);border-radius:1px;overflow:hidden;}
+.loading-bar-fill{height:100%;background:var(--cyan);border-radius:1px;animation:loadbar 1.2s ease-in-out infinite;}
+@keyframes loadbar{0%{width:0;margin-left:0;}50%{width:60%;margin-left:20%;}100%{width:0;margin-left:100%;};}
+ 
+/* ROLE SELECTOR IN MODAL */
+.role-select-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+.role-select-btn{
+  background:linear-gradient(170deg, rgba(43,66,56,.9), rgba(32,50,42,.9));border:1px solid var(--border);border-radius:10px;
+  padding:14px;cursor:pointer;transition:all .2s;text-align:left;
+  display:flex;flex-direction:column;gap:4px;
+  box-shadow:0 10px 18px rgba(5,12,9,.28), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.role-select-btn:hover{border-color:var(--cyan);}
+.role-select-btn.active{border-color:var(--cyan);background:rgba(88,214,141,.12);}
+.rsb-role{font-weight:700;font-size:13px;color:var(--text);}
+.rsb-addr{font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+@media (max-width: 980px){
+  .topbar{padding:0 16px;}
+  .body-wrap{flex-direction:column;height:auto;}
+  .sidebar{width:100%;border-right:none;border-bottom:1px solid var(--border);padding:12px 0;}
+  .main{padding:18px 16px;}
+  .product-grid{grid-template-columns:1fr;}
+}
+ 
+/* Scrollbar */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+ 
+/* Tooltip */
+[data-tip]{position:relative;}
+[data-tip]::after{
+  content:attr(data-tip);
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:var(--s3);border:1px solid var(--border2);
+  padding:5px 10px;border-radius:6px;white-space:nowrap;
+  font-family:var(--mono);font-size:10px;color:var(--text);
+  pointer-events:none;opacity:0;transition:opacity .2s;z-index:100;
+}
+[data-tip]:hover::after{opacity:1;}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="bg-glow2"></div>
+ 
+<div id="app">
+  <!-- TOPBAR -->
+  <nav class="topbar">
+    <div class="topbar-logo">
+      <div class="logo-hex">SL</div>
+      Supply<span>Ledger</span>
+    </div>
+    <div class="topbar-right">
+      <div class="chip" id="contractChip" data-tip="Contract Address">
+        📄 <code style="color:var(--cyan);font-size:10px;">0xAc5d…C927</code>
+      </div>
+      <div class="chip" id="walletChip">
+        <div class="dot" id="connDot"></div>
+        <span id="walletText">Not Connected</span>
+      </div>
+      <button class="btn btn-primary btn-sm" id="connectBtn">🦊 Connect Wallet</button>
+      <button class="btn btn-ghost btn-sm" id="disconnectBtn" style="display:none;">Disconnect</button>
+    </div>
+  </nav>
+ 
+  <!-- BODY -->
+  <div class="body-wrap">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-header">Accounts</div>
+        <div id="roleList"></div>
+      </div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section">
+        <div class="sidebar-header">Network</div>
+        <div class="net-info">
+          <div class="net-row">Chain <span id="chainDisp">—</span></div>
+          <div class="net-row">Block <span id="blockDisp">—</span></div>
+          <div class="net-row">Products <span id="countDisp" style="color:var(--cyan);">—</span></div>
+        </div>
+      </div>
+    </aside>
+ 
+    <!-- MAIN -->
+    <main class="main" id="mainArea">
+      <!-- CONNECT SCREEN -->
+      <div class="connect-wrap" id="connectScreen">
+        <div class="connect-hex">SL</div>
+        <div>
+          <div class="connect-title">Supply<span>Ledger</span></div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted2);margin-top:4px;letter-spacing:2px;">SUPPLY CHAIN MANAGEMENT</div>
+        </div>
+        <p class="connect-sub">Tamper-proof, role-driven, blockchain supply chain where every step is verified on-chain and flagged products are permanently halted.</p>
+        <div style="display:flex;flex-direction:column;gap:12px;align-items:center;">
+          <button class="btn btn-primary btn-lg" onclick="doConnect()">🦊 Connect MetaMask</button>
+        </div>
+      </div>
+ 
+      <!-- DASHBOARD -->
+      <div id="dashboard" style="display:none;"></div>
+    </main>
+  </div>
+</div>
+ 
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg" style="display:none;" onclick="onModalBgClick(event)">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="modalTitle"></div>
+      <button class="modal-x" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+ 
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none;">
+  <div class="spin" style="width:24px;height:24px;border-width:3px;border-top-color:var(--cyan);border-color:rgba(88,214,141,.22);"></div>
+  <div class="loading-text" id="loadingText">Processing transaction...</div>
+  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+</div>
+ 
+<script>
+/* ═══════════════════════════════════════════════
+   CONSTANTS
+═══════════════════════════════════════════════ */
+const CONTRACT_ADDR = '0xAc5d1310e93F953DA8C62AFAF21e9B0E8db1C927';
+ 
+const KNOWN_ACCOUNTS = [
+  { addr:'0xbf23B1Ff383003A60A2B34DFEB56Bcc191541232', role:'Owner',        icon:'👑' },
+  { addr:'0xDf7b60F6283724DE2f7fEF07dFB59FbBb3d178BD', role:'Manufacturer', icon:'🏭' },
+  { addr:'0x329A4f47712dFdC25a663CdC2dadA6eae63015b4', role:'Retailer',    icon:'🏪' },
+  { addr:'0x52cb3a7f62edB3a0A4FE8BF72fF869665a57f43D', role:'Inspector',   icon:'🔍' },
+  { addr:'0x95ADEDFEE50492939016508506e65AD7Dac43489', role:'Customer',    icon:'🧑‍💼' },
+];
+ 
+const ROLE_MAP  = {0:'None',1:'Owner',2:'Manufacturer',3:'Logistics',4:'Retailer',5:'Inspector',6:'Customer'};
+const ROLE_CODE_BY_NAME = { None:0, Owner:1, Manufacturer:2, Logistics:3, Retailer:4, Inspector:5, Customer:6 };
+const ROLE_OPTIONS = [
+  { code:0, name:'None' },
+  { code:2, name:'Manufacturer' },
+  { code:3, name:'Logistics' },
+  { code:4, name:'Retailer' },
+  { code:5, name:'Inspector' },
+  { code:6, name:'Customer' },
+];
+const STATUS_MAP= {0:'Created',1:'QualityChecked',2:'Packed',3:'ForShipment',4:'InTransit',5:'Delivered',6:'Completed',7:'Flagged'};
+const STATUS_COLOR={
+  Created:'#a78bfa',QualityChecked:'#00d4ff',Packed:'#ffcc00',
+  ForShipment:'#ff7c2a',InTransit:'#ffaa55',Delivered:'#00ff88',
+  Completed:'#55ffaa',Flagged:'#ff3355'
+};
+const ROLE_ICONS={None:'👤',Owner:'👑',Manufacturer:'🏭',Logistics:'🚚',Retailer:'🏪',Inspector:'🔍',Customer:'🧑‍💼'};
+const LIFECYCLE_FLOW = [
+  { status:'Created',         role:'Manufacturer', icon:'🏭', action:'Create the product record' },
+  { status:'QualityChecked',  role:'Inspector',    icon:'🔍', action:'Verify the product or discard it by flagging' },
+  { status:'Packed',          role:'Manufacturer', icon:'📦', action:'Pack the approved product' },
+  { status:'ForShipment',     role:'Manufacturer', icon:'🚚', action:'Assign logistics and mark for shipment' },
+  { status:'InTransit',       role:'Logistics',    icon:'🚛', action:'Start shipment and move the product forward' },
+  { status:'Delivered',       role:'Logistics',    icon:'📬', action:'Deliver the product to the retailer' },
+  { status:'Completed',       role:'Retailer',     icon:'✔', action:'Complete delivery and close the flow' },
+];
+ 
+const ABI = [
+  {"inputs":[{"internalType":"address","name":"user","type":"address"},{"internalType":"uint8","name":"role","type":"uint8"}],"name":"assignRole","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"completeDelivery","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"string","name":"_name","type":"string"},{"internalType":"bytes32","name":"_dataHash","type":"bytes32"}],"name":"createProduct","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"productId","type":"uint256"},{"internalType":"address","name":"to","type":"address"}],"name":"createShipment","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"deliverProduct","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"flagProduct","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"},{"internalType":"address","name":"logistics","type":"address"}],"name":"markForShipment","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"packProduct","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"qualityCheck","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"startShipment","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"},{"internalType":"uint8","name":"_status","type":"uint8"}],"name":"updateStatus","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"getProductHistory","outputs":[{"components":[{"internalType":"uint8","name":"status","type":"uint8"},{"internalType":"address","name":"updatedBy","type":"address"},{"internalType":"uint256","name":"timestamp","type":"uint256"}],"internalType":"struct SupplyChainFinal.StatusLog[]","name":"","type":"tuple[]"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"productCount","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"","type":"uint256"}],"name":"products","outputs":[{"internalType":"uint256","name":"id","type":"uint256"},{"internalType":"string","name":"name","type":"string"},{"internalType":"address","name":"currentOwner","type":"address"},{"internalType":"uint8","name":"status","type":"uint8"},{"internalType":"bytes32","name":"dataHash","type":"bytes32"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"roles","outputs":[{"internalType":"uint8","name":"","type":"uint8"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"shipmentCount","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_id","type":"uint256"}],"name":"verifyProduct","outputs":[{"components":[{"internalType":"uint256","name":"id","type":"uint256"},{"internalType":"string","name":"name","type":"string"},{"internalType":"address","name":"currentOwner","type":"address"},{"internalType":"uint8","name":"status","type":"uint8"},{"internalType":"bytes32","name":"dataHash","type":"bytes32"}],"internalType":"struct SupplyChainFinal.Product","name":"","type":"tuple"}],"stateMutability":"view","type":"function"}
+];
+ 
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let provider=null, signer=null, contract=null;
+let account=null, roleNum=0, roleName='None';
+let products=[];
+let activeTab='products';
+let globalAlerts=[];
+let pendingFlagNote={pid:null};
+
+const FLAG_NOTES_KEY='chaintrack_flag_notes';
+const EVIDENCE_LEDGER_KEY='chaintrack_evidence_ledger';
+const GOVERNANCE_KEY='chaintrack_governance_state';
+
+let governanceState = {
+  systemPaused:false,
+  blacklist:{},
+  auditLogs:[]
+};
+
+const onChainChanged = () => location.reload();
+const onNewBlock = (bn) => {
+  const el = document.getElementById('blockDisp');
+  if(el) el.textContent = bn;
+};
+
+loadGovernanceState();
+ 
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+document.getElementById('connectBtn').onclick = doConnect;
+document.getElementById('disconnectBtn').onclick = disconnectWallet;
+renderSidebar();
+ 
+if(window.ethereum){
+  window.ethereum.request({method:'eth_accounts'}).then(accs=>{
+    if(accs.length) doConnect();
+  }).catch(()=>{});
+}
+ 
+/* ═══════════════════════════════════════════════
+   CONNECTION
+═══════════════════════════════════════════════ */
+async function doConnect(){
+  if(!window.ethereum){
+    toastError('MetaMask is not installed. Please install MetaMask extension first.');
+    return;
+  }
+  try{
+    showLoading('Connecting to MetaMask...');
+    const accs = await window.ethereum.request({method:'eth_requestAccounts'});
+    account = accs[0];
+ 
+    provider = new ethers.BrowserProvider(window.ethereum);
+    signer   = await provider.getSigner();
+    contract = new ethers.Contract(CONTRACT_ADDR, ABI, signer);
+ 
+    const rn = await contract.roles(account);
+    roleNum  = Number(rn);
+    roleName = ROLE_MAP[roleNum] || 'None';
+ 
+    hideLoading();
+    updateTopbar();
+    renderSidebar();
+    await loadAll();
+ 
+    // Listeners
+    try{ window.ethereum.removeListener('accountsChanged', onAccChange); }catch{}
+    try{ window.ethereum.removeListener('chainChanged', onChainChanged); }catch{}
+    try{ provider.off('block', onNewBlock); }catch{}
+    window.ethereum.on('accountsChanged', onAccChange);
+    window.ethereum.on('chainChanged', onChainChanged);
+    provider.on('block', onNewBlock);
+ 
+    // Network
+    const net = await provider.getNetwork();
+    document.getElementById('chainDisp').textContent = net.name==='unknown'?`#${net.chainId}`:net.name;
+    const bn = await provider.getBlockNumber();
+    document.getElementById('blockDisp').textContent = bn;
+ 
+  }catch(e){
+    hideLoading();
+    console.error(e);
+    toastError(e.message||'Connection failed');
+  }
+}
+ 
+async function onAccChange(accs){
+  if(!accs.length){location.reload();return;}
+  account = accs[0];
+  signer  = await provider.getSigner();
+  contract= new ethers.Contract(CONTRACT_ADDR, ABI, signer);
+  const rn= await contract.roles(account);
+  roleNum = Number(rn);
+  roleName= ROLE_MAP[roleNum]||'None';
+  updateTopbar();
+  renderSidebar();
+  await loadAll();
+}
+
+async function disconnectWallet(){
+  try{
+    if(window.ethereum && window.ethereum.request){
+      try{
+        await window.ethereum.request({
+          method:'wallet_revokePermissions',
+          params:[{ eth_accounts:{} }]
+        });
+      }catch{}
+
+      try{ window.ethereum.removeListener('accountsChanged', onAccChange); }catch{}
+      try{ window.ethereum.removeListener('chainChanged', onChainChanged); }catch{}
+    }
+
+    try{ if(provider) provider.off('block', onNewBlock); }catch{}
+
+    provider = null;
+    signer = null;
+    contract = null;
+    account = null;
+    roleNum = 0;
+    roleName = 'None';
+    products = [];
+    activeTab = 'products';
+
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const walletText = document.getElementById('walletText');
+    const connDot = document.getElementById('connDot');
+    const chainDisp = document.getElementById('chainDisp');
+    const blockDisp = document.getElementById('blockDisp');
+    const countDisp = document.getElementById('countDisp');
+    const connectScreen = document.getElementById('connectScreen');
+    const dashboard = document.getElementById('dashboard');
+
+    if(connectBtn){
+      connectBtn.textContent = '🦊 Connect Wallet';
+      connectBtn.style.background = '';
+      connectBtn.style.color = '';
+      connectBtn.style.border = '';
+      connectBtn.onclick = doConnect;
+    }
+    if(disconnectBtn) disconnectBtn.style.display = 'none';
+    if(walletText) walletText.textContent = 'Not Connected';
+    if(connDot) connDot.classList.remove('on');
+    if(chainDisp) chainDisp.textContent = '—';
+    if(blockDisp) blockDisp.textContent = '—';
+    if(countDisp) countDisp.textContent = '—';
+    if(connectScreen) connectScreen.style.display = 'flex';
+    if(dashboard){
+      dashboard.style.display = 'none';
+      dashboard.innerHTML = '';
+    }
+
+    renderSidebar();
+    globalAlerts.push({ t:'i', msg:'ℹ️ Wallet disconnected from app session.' });
+  }catch(e){
+    toastError(parseError(e));
+  }
+}
+ 
+function updateTopbar(){
+  document.getElementById('connDot').classList.add('on');
+  document.getElementById('walletText').textContent = short(account);
+  const btn = document.getElementById('connectBtn');
+  const disconnectBtn = document.getElementById('disconnectBtn');
+  btn.textContent = ROLE_ICONS[roleName]+' '+roleName;
+  btn.style.background='var(--s3)';
+  btn.style.color='var(--cyan)';
+  btn.style.border='1px solid rgba(88,214,141,.35)';
+  btn.onclick=null;
+  if(disconnectBtn) disconnectBtn.style.display = 'inline-flex';
+}
+ 
+/* ═══════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════ */
+function renderSidebar(){
+  const list = document.getElementById('roleList');
+  list.innerHTML = KNOWN_ACCOUNTS.map(({addr,role,icon})=>{
+    const isMe = account && addr.toLowerCase()===account.toLowerCase();
+    return `
+    <div class="role-item ${isMe?'active':''}" onclick="sidebarClick('${addr}','${role}')">
+      <div class="role-avatar">${icon}</div>
+      <div class="role-info-wrap">
+        <div class="role-label">${role}</div>
+        <div class="role-addr">${short(addr)}</div>
+      </div>
+      ${isMe?'<div class="active-pip"></div>':''}
+    </div>`;
+  }).join('');
+}
+ 
+function sidebarClick(addr,role){
+  if(!account) return;
+  if(addr.toLowerCase()===account.toLowerCase()) return;
+  openModal('Switch Account','<div class="alert alert-i">ℹ️ Switch your MetaMask account to:</div>'
+    +`<div class="hash-box" style="margin-bottom:14px;">${addr}</div>`
+    +`<div style="font-family:var(--mono);font-size:11px;color:var(--muted2);margin-bottom:18px;">Role: <b style="color:var(--text);">${role}</b></div>`
+    +`<button class="btn btn-primary btn-sm" onclick="closeModal()">Got it</button>`);
+}
+ 
+/* ═══════════════════════════════════════════════
+   LOAD DATA
+═══════════════════════════════════════════════ */
+async function loadAll(showLoader=true){
+  if(showLoader) showLoading('Loading products from blockchain...');
+  try{
+    const count = Number(await contract.productCount());
+    document.getElementById('countDisp').textContent = count;
+    const ids = Array.from({ length: count }, (_, index) => index + 1);
+    const rawProducts = await Promise.all(ids.map((id)=>contract.products(id)));
+    products=[];
+    for(const p of rawProducts){
+      const st= Number(p[3]);
+      products.push({
+        id:     Number(p[0]),
+        name:   p[1],
+        owner:  p[2],
+        status: st,
+        sName:  STATUS_MAP[st]||'Unknown',
+        hash:   p[4],
+        note:   getFlagNote(Number(p[0]))
+      });
+    }
+    if(showLoader) hideLoading();
+    renderDashboard();
+  }catch(e){
+    if(showLoader) hideLoading();
+    console.error(e);
+    toastError('Error loading products: '+e.message);
+    renderDashboard();
+  }
+}
+
+function trackTxInBackground(tx, label, onConfirmed){
+  globalAlerts.push({t:'i', msg:`⏳ ${label} submitted. Waiting for blockchain confirmation... ${short(tx.hash)}`});
+  renderDashboard();
+
+  tx.wait()
+    .then(async()=>{
+      if(onConfirmed) await onConfirmed(tx);
+      globalAlerts.push({t:'s', msg:`✅ ${label} confirmed! Tx: ${short(tx.hash)}`});
+      await loadAll(false);
+    })
+    .catch((e)=>{
+      globalAlerts.push({t:'e', msg:`❌ ${label} failed: ${parseError(e)}`});
+      renderDashboard();
+    });
+}
+ 
+/* ═══════════════════════════════════════════════
+   DASHBOARD RENDER
+═══════════════════════════════════════════════ */
+function renderDashboard(){
+  document.getElementById('connectScreen').style.display='none';
+  const dash = document.getElementById('dashboard');
+  dash.style.display='block';
+ 
+  const statusCounts = Object.fromEntries(Object.keys(STATUS_MAP).map(k=>[STATUS_MAP[k],0]));
+  products.forEach(product=>{
+    if(statusCounts[product.sName]!==undefined) statusCounts[product.sName]+=1;
+  });
+
+  const statCards = [
+    { label:'Total Products', value:products.length, color:'var(--cyan)' },
+    { label:'Active Shipments', value:getActiveShipmentCount(), color:'var(--orange)' },
+    { label:'Delivered', value:statusCounts.Delivered, color:'var(--green)' },
+    { label:'Flagged', value:statusCounts.Flagged, color:'var(--red)' },
+  ];
+ 
+  const tabs = buildTabs();
+ 
+  dash.innerHTML=`
+  <div class="page-head">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <div class="page-title">${ROLE_ICONS[roleName]} ${roleName} Dashboard</div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-ghost btn-sm" onclick="loadAll()">↻ Refresh</button>
+      </div>
+    </div>
+  </div>
+ 
+  ${globalAlerts.splice(0,globalAlerts.length).map(a=>`<div class="alert alert-${a.t}">${a.msg}</div>`).join('')}
+
+  ${isSystemPaused() ? '<div class="alert alert-w">⏸ Emergency Pause is active. Participant actions are blocked.</div>' : ''}
+  ${isAddressBlacklisted(account) ? '<div class="alert alert-e">⛔ Current wallet is blacklisted by owner governance.</div>' : ''}
+ 
+  <div class="stats-grid">
+    ${statCards.map(card=>`
+      <div class="stat-box" style="--accent-color:${card.color}">
+        <div class="stat-num">${card.value}</div>
+        <div class="stat-lbl">${card.label}</div>
+      </div>
+    `).join('')}
+  </div>
+
+  <div class="card flow-card">
+    <div class="card-head">
+      <div class="card-title">🔒 One-Way Product Lifecycle</div>
+    </div>
+    <div class="flow-strip">
+      ${LIFECYCLE_FLOW.map((step, idx)=>{
+        return `<div class="flow-step">
+          <div class="flow-kicker">Step ${idx+1}</div>
+          <div class="flow-role">${step.icon} ${step.role}</div>
+          <div class="flow-action"><b style="color:var(--text)">${step.status}</b></div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>
+ 
+  <div class="tab-bar">${tabs}</div>
+  <div id="tabContent">${renderTab()}</div>
+  `;
+}
+ 
+function buildTabs(){
+  if(roleName==='Customer' || roleName==='None'){
+    return `<button class="tab-btn ${activeTab==='verify'?'active':''}" onclick="setTab('verify')">🔍 Verify Product</button>`;
+  }
+
+  if(roleName==='Inspector'){
+    return `<button class="tab-btn ${activeTab==='products'?'active':''}" onclick="setTab('products')">📦 Product View</button>`;
+  }
+
+  let t=`<button class="tab-btn ${activeTab==='products'?'active':''}" onclick="setTab('products')">📦 All Products</button>`;
+  if(roleName==='Owner' || roleName==='Manufacturer'){
+    t+=`<button class="tab-btn ${activeTab==='analytics'?'active':''}" onclick="setTab('analytics')">📊 Analytics</button>`;
+  }
+  if(roleName==='Manufacturer'){
+    t+=`<button class="tab-btn ${activeTab==='create'?'active':''}" onclick="setTab('create')">➕ Create Product</button>`;
+  }
+  if(roleName==='Owner'){
+    t+=`<button class="tab-btn ${activeTab==='rbac'?'active':''}" onclick="setTab('rbac')">🔐 Role & Emergency</button>`;
+    t+=`<button class="tab-btn ${activeTab==='audit'?'active':''}" onclick="setTab('audit')">🧾 Audit Logs</button>`;
+  }
+  return t;
+}
+ 
+function setTab(t){ activeTab=t; renderDashboard(); }
+ 
+function renderTab(){
+  if(activeTab==='create') return renderCreate();
+  if(activeTab==='verify') return renderVerify();
+  if(activeTab==='analytics') return renderAnalytics();
+  if(activeTab==='rbac') return renderRbac();
+  if(activeTab==='audit') return renderAudit();
+  return renderProducts();
+}
+ 
+/* ─── Products Tab ─── */
+function renderProducts(){
+  if(!products.length) return `
+    <div class="empty">
+      <div class="empty-icon">📦</div>
+      <h3>No Products Yet</h3>
+      <p>Products created by the Manufacturer appear here.</p>
+    </div>`;
+
+  const retailerReceived = roleName==='Retailer'
+    ? products.filter((p)=>['Delivered','Completed'].includes(p.sName))
+    : [];
+ 
+  return `${roleName==='Retailer' ? `
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-head"><div class="card-title">📥 Received Products</div></div>
+    ${retailerReceived.length ? `<div class="address-list">${retailerReceived.map((p)=>`<div class="address-row"><span class="role-addr">#${p.id} ${escHtml(p.name)} · ${p.sName}</span></div>`).join('')}</div>` : '<div class="form-hint">No received products yet.</div>'}
+  </div>` : ''}
+  <div class="product-grid">
+    ${products.map(p=>{
+      const sc  = STATUS_COLOR[p.sName]||'#4a6078';
+      const flag= p.sName==='Flagged';
+      return `
+      <div class="p-card ${flag?'flagged':''}" style="--sc:${sc};" onclick="openProductDetail(${p.id})">
+        <div class="p-id">PRODUCT #${p.id}</div>
+        <div class="p-name">${escHtml(p.name)}</div>
+        <span class="badge b-${p.sName.toLowerCase()}">
+          <div class="badge-dot" style="background:${sc};"></div>
+          ${p.sName}
+        </span>
+        <div class="p-owner">Owner: ${short(p.owner)}</div>
+        ${flag?`<div class="p-actions"><span style="font-family:var(--mono);font-size:10px;color:var(--red);">🚫 Permanently Halted</span></div>`
+               :renderInlineActions(p)}
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+ 
+function renderInlineActions(p){
+  let btns='';
+  const s=p.sName;
+  if(!canShowParticipantActions()) return '';
+  if(isProductFrozen(p.id) || s==='Flagged') return '';
+  if(roleName==='Manufacturer'){
+    if(s==='QualityChecked') btns+=`<button class="btn btn-warn btn-sm" onclick="event.stopPropagation();doTx('packProduct',${p.id},'Pack Product')">📦 Pack</button>`;
+    if(s==='Packed')         btns+=`<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();promptMarkShipment(${p.id})">🚚 Mark for Shipment</button>`;
+  }
+  if(roleName==='Inspector'){
+    if(s==='Created'){
+      btns+=`<button class="btn btn-success btn-sm" onclick="event.stopPropagation();doTx('qualityCheck',${p.id},'Approve')">✅ Approve</button>`;
+      btns+=`<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();promptFlagNote(${p.id})">❌ Flag</button>`;
+    }
+  }
+  if(roleName==='Logistics'){
+    if(s==='ForShipment') btns+=`<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();doTx('startShipment',${p.id},'Mark In Transit')">🚚 Mark In Transit</button>`;
+    if(s==='InTransit') btns+=`<button class="btn btn-success btn-sm" onclick="event.stopPropagation();doTx('deliverProduct',${p.id},'Mark Delivered')">📬 Mark Delivered</button>`;
+  }
+  if(roleName==='Retailer'){
+    if(s==='Delivered') btns+=`<button class="btn btn-success btn-sm" onclick="event.stopPropagation();doTx('completeDelivery',${p.id},'Confirm Received')">✔ Confirm Received</button>`;
+  }
+  if(!btns) return '';
+  return `<div class="p-actions">${btns}</div>`;
+}
+ 
+/* ─── Create Tab ─── */
+function renderCreate(){
+  return `
+  <div class="card">
+    <div class="card-head"><div class="card-title">🏭 Create New Product</div></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Product Name *</label>
+        <input class="form-input" id="cName" placeholder="e.g. Organic Coffee Batch A1"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Batch / SKU</label>
+        <input class="form-input" id="cBatch" placeholder="e.g. LOT-2024-001"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Data Hash (bytes32)</label>
+      <input class="form-input" id="cHash" placeholder="0x0000000000000000000000000000000000000000000000000000000000000001"/>
+      <div class="form-hint">Leave blank to auto-generate SHA-256 from name + batch + timestamp</div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="doCreateProduct()">⛓ Create on Blockchain</button>
+      <button class="btn btn-ghost" onclick="setTab('products')">Cancel</button>
+    </div>
+    <div id="createAlerts"></div>
+  </div>`;
+}
+ 
+/* ─── Verify Tab ─── */
+function renderVerify(){
+  return `
+  <div class="card">
+    <div class="card-head"><div class="card-title">🔍 Verify Product</div></div>
+    <div class="form-group">
+      <label class="form-label">Product ID</label>
+      <div style="display:flex;gap:12px;">
+        <input class="form-input" id="vId" placeholder="Enter product ID (e.g. 1)" type="number" min="1" style="flex:1;"/>
+        <button class="btn btn-primary" onclick="doVerify()">Verify</button>
+      </div>
+    </div>
+    <div id="verifyOut"></div>
+  </div>`;
+}
+
+function renderAnalytics(){
+  const active = getActiveShipmentCount();
+  const flagged = products.filter((p)=>p.sName==='Flagged').length;
+  const delivered = products.filter((p)=>p.sName==='Delivered' || p.sName==='Completed').length;
+  return `
+  <div class="card">
+    <div class="card-head"><div class="card-title">📊 System Analytics</div></div>
+    <div class="stats-grid">
+      <div class="stat-box" style="--accent-color:var(--cyan)"><div class="stat-num">${products.length}</div><div class="stat-lbl">Total Products</div></div>
+      <div class="stat-box" style="--accent-color:var(--orange)"><div class="stat-num">${active}</div><div class="stat-lbl">Active Shipments</div></div>
+      <div class="stat-box" style="--accent-color:var(--red)"><div class="stat-num">${flagged}</div><div class="stat-lbl">Flagged Items</div></div>
+      <div class="stat-box" style="--accent-color:var(--green)"><div class="stat-num">${delivered}</div><div class="stat-lbl">Delivered / Completed</div></div>
+    </div>
+  </div>`;
+}
+
+function renderRbac(){
+  if(roleName!=='Owner') return '<div class="alert alert-e">❌ Owner role required.</div>';
+  const roleOptions = ROLE_OPTIONS.map((r)=>`<option value="${r.code}">${r.name}</option>`).join('');
+  const all = KNOWN_ACCOUNTS.map((a)=>a.addr);
+  const blockedRows = Object.keys(governanceState.blacklist || {});
+  return `
+  <div class="split-grid">
+    <div class="card">
+      <div class="card-head"><div class="card-title">🔐 Role Management Panel</div></div>
+      <div class="form-group">
+        <label class="form-label">Target Address</label>
+        <input class="form-input" id="ownerRoleAddr" placeholder="0x..." list="ownerKnownAddresses"/>
+        <datalist id="ownerKnownAddresses">${all.map((addr)=>`<option value="${addr}"></option>`).join('')}</datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Role</label>
+        <select class="form-input" id="ownerRoleCode">${roleOptions}</select>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="doAssignRoleOwner()">Assign Role</button>
+        <button class="btn btn-danger" onclick="doRemoveRoleOwner()">Remove Role</button>
+      </div>
+      <div class="form-hint">Remove role assigns code 0 (None).</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">🚨 Emergency Controls</div></div>
+      <div class="alert ${isSystemPaused() ? 'alert-w' : 'alert-i'}">${isSystemPaused() ? '⏸ System is paused' : '▶ System is running'}</div>
+      <div class="form-actions" style="margin-top:0;">
+        <button class="btn ${isSystemPaused() ? 'btn-success' : 'btn-warn'}" onclick="toggleSystemPause()">${isSystemPaused() ? 'Resume System' : 'Pause System'}</button>
+      </div>
+      <div class="form-group" style="margin-top:14px;">
+        <label class="form-label">Blacklist Address</label>
+        <input class="form-input" id="ownerBlacklistAddr" placeholder="0x..."/>
+      </div>
+      <div class="form-actions" style="margin-top:0;">
+        <button class="btn btn-danger" onclick="blacklistOwnerAddress()">Blacklist</button>
+        <button class="btn btn-ghost" onclick="unblacklistOwnerAddress()">Unblacklist</button>
+      </div>
+      <div class="address-list" style="margin-top:12px;">
+        ${blockedRows.length ? blockedRows.map((addr)=>`<div class="address-row"><span class="role-addr">${escHtml(addr)}</span><button class="btn btn-ghost btn-sm" onclick="quickUnblacklist('${addr}')">Remove</button></div>`).join('') : '<div class="form-hint">No blacklisted addresses.</div>'}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderAudit(){
+  if(roleName!=='Owner') return '<div class="alert alert-e">❌ Owner role required.</div>';
+  const rows = getAuditRows();
+  return `
+  <div class="card">
+    <div class="card-head"><div class="card-title">🧾 Audit Logs</div></div>
+    <div class="audit-log">
+      ${rows.length ? rows.map((row)=>`<div class="audit-row">${new Date(row.time).toLocaleString()}<br/>${escHtml(row.action)} · actor=${short(row.actor || '')} · role=${escHtml(row.role || 'None')}<br/>${escHtml(row.details || '')}</div>`).join('') : '<div class="form-hint">No audit entries yet.</div>'}
+    </div>
+  </div>`;
+}
+
+async function doAssignRoleOwner(){
+  const addr = (document.getElementById('ownerRoleAddr')?.value || '').trim();
+  const roleCode = Number(document.getElementById('ownerRoleCode')?.value || '0');
+  if(roleName!=='Owner'){ globalAlerts.push({t:'e',msg:'❌ Owner role required.'}); renderDashboard(); return; }
+  if(!ethers.isAddress(addr)){ globalAlerts.push({t:'e',msg:'❌ Invalid address.'}); renderDashboard(); return; }
+
+  showLoading('Assigning role...');
+  try{
+    const tx = await contract.assignRole(addr, roleCode);
+    await tx.wait();
+    addAuditLog('ROLE_ASSIGNED', `${addr} => ${ROLE_MAP[roleCode] || 'Unknown'} (tx ${tx.hash})`);
+    hideLoading();
+    globalAlerts.push({t:'s',msg:`✅ Role assigned: ${ROLE_MAP[roleCode] || roleCode}`});
+    renderDashboard();
+  }catch(e){
+    hideLoading();
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+    renderDashboard();
+  }
+}
+
+async function doRemoveRoleOwner(){
+  const addr = (document.getElementById('ownerRoleAddr')?.value || '').trim();
+  if(roleName!=='Owner'){ globalAlerts.push({t:'e',msg:'❌ Owner role required.'}); renderDashboard(); return; }
+  if(!ethers.isAddress(addr)){ globalAlerts.push({t:'e',msg:'❌ Invalid address.'}); renderDashboard(); return; }
+
+  showLoading('Removing role...');
+  try{
+    const tx = await contract.assignRole(addr, 0);
+    await tx.wait();
+    addAuditLog('ROLE_REMOVED', `${addr} => None (tx ${tx.hash})`);
+    hideLoading();
+    globalAlerts.push({t:'s',msg:'✅ Role removed.'});
+    renderDashboard();
+  }catch(e){
+    hideLoading();
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+    renderDashboard();
+  }
+}
+
+async function toggleSystemPause(){
+  try{
+    await setSystemPaused(!isSystemPaused());
+    globalAlerts.push({t:'s',msg:isSystemPaused() ? '✅ System paused.' : '✅ System resumed.'});
+  }catch(e){
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+  }
+  renderDashboard();
+}
+
+async function blacklistOwnerAddress(){
+  const addr = (document.getElementById('ownerBlacklistAddr')?.value || '').trim();
+  try{
+    await setBlacklistAddress(addr, true);
+    globalAlerts.push({t:'s',msg:'✅ Address blacklisted.'});
+  }catch(e){
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+  }
+  renderDashboard();
+}
+
+async function unblacklistOwnerAddress(){
+  const addr = (document.getElementById('ownerBlacklistAddr')?.value || '').trim();
+  try{
+    await setBlacklistAddress(addr, false);
+    globalAlerts.push({t:'s',msg:'✅ Address removed from blacklist.'});
+  }catch(e){
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+  }
+  renderDashboard();
+}
+
+function quickUnblacklist(addr){
+  setBlacklistAddress(addr, false)
+    .then(()=>{
+      globalAlerts.push({t:'s',msg:'✅ Address removed from blacklist.'});
+      renderDashboard();
+    })
+    .catch((e)=>{
+      globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+      renderDashboard();
+    });
+}
+ 
+/* ═══════════════════════════════════════════════
+   PRODUCT DETAIL MODAL
+═══════════════════════════════════════════════ */
+async function openProductDetail(pid){
+  const p = products.find(x=>x.id===pid);
+  if(!p) return;
+  const flag = p.sName==='Flagged';
+  const sc   = STATUS_COLOR[p.sName]||'#4a6078';
+  const note = flag ? (getFlagNote(pid) || p.note || '') : '';
+  const evidence = getEvidenceTrail(pid);
+  const discard = getDiscardRecord(pid);
+ 
+  openModal(`${escHtml(p.name)} — #${p.id}`, `
+    ${flag?`<div class="freeze-banner"><h3>⛔ Compliance Freeze Active</h3><p>This product is locked out of the flow. No further role action can move it forward, and the discard proof below is the permanent record of removal.</p></div>`:''}
+    ${flag && discard?`<div class="evidence-card" style="margin-bottom:16px;">
+      <div class="evidence-top">
+        <div>
+          <div class="evidence-kind">Discard Proof</div>
+          <div class="evidence-title">Permanently removed from the flow</div>
+        </div>
+        <div class="evidence-time">Locked</div>
+      </div>
+      <div class="evidence-meta">Discarded by: ${escHtml(discard.actor || 'Unknown')}<br/>Role: ${escHtml(discard.role || 'Unknown')}<br/>Reason: ${escHtml(discard.note || 'No note provided.')}</div>
+      <div class="proof-box">Proof Hash: ${discard.proofHash}</div>
+      <div class="receipt-pill">Receipt Hash ${short(discard.hash)}</div>
+    </div>`:''}
+    ${flag && note?`<div class="flag-note"><div class="flag-note-label">Flag Note</div><div class="flag-note-text">${escHtml(note)}</div></div>`:''}
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+      <span class="badge b-${p.sName.toLowerCase()}">
+        <div class="badge-dot" style="background:${sc};"></div>${p.sName}
+      </span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);">ID: ${p.id}</span>
+    </div>
+    <div class="form-label">Current Owner</div>
+    <div class="hash-box">${p.owner}</div>
+    <div class="form-label" style="margin-top:14px;">Data Hash</div>
+    <div class="hash-box" style="margin-bottom:20px;">${p.hash}</div>
+    <div class="card-title" style="margin-bottom:14px;">📋 Lifecycle Timeline</div>
+    <div id="timelineArea"><div style="display:flex;align-items:center;gap:8px;color:var(--muted);font-family:var(--mono);font-size:12px;"><div class="spin"></div>Loading history...</div></div>
+    <div class="evidence-section">
+      <div class="card-title" style="margin-bottom:12px;">🧾 Action Receipts & Reason Trail</div>
+      <div id="evidenceArea">${renderEvidenceTrail(pid)}</div>
+    </div>
+  `);
+ 
+  // Async load history
+  try{
+    const hist = await contract.getProductHistory(pid);
+    const ta   = document.getElementById('timelineArea');
+    if(!ta) return;
+    if(!hist.length){ ta.innerHTML=`<div style="color:var(--muted);font-family:var(--mono);font-size:12px;">No history recorded yet.</div>`; return; }
+    let html=`<div class="timeline">`;
+    hist.forEach((log,i)=>{
+      const sn  = STATUS_MAP[Number(log[0])]||'Unknown';
+      const sc2 = STATUS_COLOR[sn]||'#4a6078';
+      const fl2 = sn==='Flagged';
+      const co  = sn==='Completed';
+      const ts  = Number(log[2]);
+      html+=`
+      <div class="tl-item" style="animation-delay:${i*.07}s">
+        <div class="tl-dot" style="border-color:${fl2?'var(--red)':co?'var(--green)':'var(--cyan)'};${fl2?'box-shadow:0 0 12px rgba(255,51,85,.4)':co?'box-shadow:0 0 12px rgba(0,255,136,.4)':''}">
+          <div class="tl-dot-inner" style="background:${sc2};"></div>
+        </div>
+        <div class="tl-content">
+          <div class="tl-status"><span class="badge b-${sn.toLowerCase()}"><div class="badge-dot" style="background:${sc2}"></div>${sn}</span></div>
+          <div class="tl-addr">By: ${log[1]}</div>
+          <div class="tl-time">${ts?new Date(ts*1000).toLocaleString():'Pending'}</div>
+        </div>
+      </div>`;
+    });
+    html+=`</div>`;
+    ta.innerHTML=html;
+  }catch(e){
+    const ta=document.getElementById('timelineArea');
+    if(ta) ta.innerHTML=`<div class="alert alert-e">❌ Could not load history: ${e.message}</div>`;
+  }
+}
+
+function promptFlagNote(pid){
+  pendingFlagNote.pid=pid;
+  openModal('🚩 Flag Product', `
+    <div class="alert alert-w">⚠️ This will permanently halt the product. Add a note so the reason is visible on the flagged record.</div>
+    <div class="form-group" style="margin-top:14px;">
+      <label class="form-label">Flag Note</label>
+      <textarea class="form-input" id="flagNoteInput" rows="4" placeholder="Example: Packaging mismatch found during inspection."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-danger" onclick="confirmFlagProduct()">🚩 Confirm Flag</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+    </div>
+  `);
+}
+
+function promptActionNote(pid, method, label, noteLabel, placeholder){
+  openModal(`🧾 ${label}`, `
+    <div class="alert alert-i">ℹ️ Add a reason trail before this step is recorded.</div>
+    <div class="form-group" style="margin-top:14px;">
+      <label class="form-label">${noteLabel}</label>
+      <textarea class="form-input" id="actionNoteInput" rows="4" placeholder="${placeholder}"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="confirmActionWithNote(${pid},'${method}','${label}')">Confirm</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+    </div>
+  `);
+}
+
+async function confirmFlagProduct(){
+  const pid = pendingFlagNote.pid;
+  if(!pid) return;
+  const note = document.getElementById('flagNoteInput')?.value.trim() || 'No note provided.';
+  closeModal();
+  showLoading('Flagging product...');
+  try{
+    assertParticipantAllowed(pid);
+    const tx = await contract.flagProduct(pid);
+    pendingFlagNote.pid=null;
+    hideLoading();
+    trackTxInBackground(tx, 'Flag Product', async()=>{
+      setFlagNote(pid, note);
+      await addEvidenceRecord({
+        pid,
+        type:'DISCARD',
+        action:'Flag Product',
+        note,
+        txHash:tx.hash,
+        status:'Flagged',
+      });
+      addAuditLog('PRODUCT_FLAGGED', `Product #${pid} by ${roleName}. Tx ${tx.hash}`);
+    });
+  }catch(e){
+    hideLoading();
+    pendingFlagNote.pid=null;
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+    renderDashboard();
+  }
+}
+
+async function confirmActionWithNote(pid, method, label){
+  const note = document.getElementById('actionNoteInput')?.value.trim();
+  if(!note){
+    const input = document.getElementById('actionNoteInput');
+    if(input) input.focus();
+    return;
+  }
+  closeModal();
+  showLoading(`Sending: ${label}...`);
+  try{
+    assertParticipantAllowed(pid);
+    const tx = await contract[method](pid);
+    hideLoading();
+    trackTxInBackground(tx, label, async()=>{
+      await addEvidenceRecord({
+        pid,
+        type:'RECEIPT',
+        action:label,
+        note,
+        txHash:tx.hash,
+        status:getStatusFromMethod(method),
+      });
+      addAuditLog('PRODUCT_ACTION', `${label} for #${pid}. Tx ${tx.hash}`);
+    });
+  }catch(e){
+    hideLoading();
+    console.error(e);
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+    renderDashboard();
+  }
+}
+ 
+/* ═══════════════════════════════════════════════
+   TRANSACTIONS
+═══════════════════════════════════════════════ */
+async function doTx(method, arg, label){
+  showLoading(`Sending: ${label}...`);
+  try{
+    assertParticipantAllowed(arg);
+    const tx = await contract[method](arg);
+    hideLoading();
+    trackTxInBackground(tx, label, async()=>{
+      await addEvidenceRecord({
+        pid:arg,
+        type: method==='flagProduct' ? 'DISCARD' : 'RECEIPT',
+        action: label,
+        note: method==='flagProduct' ? (getFlagNote(arg) || 'No note provided.') : '',
+        txHash:tx.hash,
+        status:getStatusFromMethod(method),
+      });
+      addAuditLog('PRODUCT_ACTION', `${label} for #${arg}. Tx ${tx.hash}`);
+    });
+  }catch(e){
+    hideLoading();
+    console.error(e);
+    const msg = parseError(e);
+    globalAlerts.push({t:'e',msg:`❌ ${msg}`});
+    renderDashboard();
+  }
+}
+
+async function doUpdateStatus(pid, statusCode, label){
+  showLoading(`${label}...`);
+  try{
+    assertParticipantAllowed(pid);
+
+    let tx;
+    if(contract.updateStatus){
+      tx = await contract.updateStatus(pid, statusCode);
+    } else {
+      // Compatibility fallback for legacy contracts without updateStatus.
+      if(statusCode===1) tx = await contract.qualityCheck(pid);
+      else if(statusCode===4) tx = await contract.startShipment(pid);
+      else if(statusCode===5) tx = await contract.deliverProduct(pid);
+      else if(statusCode===6) tx = await contract.completeDelivery(pid);
+      else if(statusCode===7) tx = await contract.flagProduct(pid);
+      else throw new Error('Unsupported status transition for this contract.');
+    }
+
+    hideLoading();
+    trackTxInBackground(tx, label, async()=>{
+      if(statusCode===7) setFlagNote(pid, 'Flagged by Inspector');
+      await addEvidenceRecord({
+        pid,
+        type: statusCode===7 ? 'DISCARD' : 'RECEIPT',
+        action: label,
+        note: statusCode===7 ? (getFlagNote(pid) || 'No note provided.') : '',
+        txHash: tx.hash,
+        status: STATUS_MAP[statusCode] || 'Unknown'
+      });
+      addAuditLog('PRODUCT_ACTION', `${label} for #${pid}. Tx ${tx.hash}`);
+    });
+  }catch(e){
+    hideLoading();
+    globalAlerts.push({t:'e', msg:`❌ ${parseError(e)}`});
+    renderDashboard();
+  }
+}
+ 
+async function doCreateProduct(){
+  const name  = document.getElementById('cName')?.value.trim();
+  const batch = document.getElementById('cBatch')?.value.trim()||'';
+  const hashIn= document.getElementById('cHash')?.value.trim();
+  const alertEl = document.getElementById('createAlerts');
+ 
+  if(!name){
+    if(alertEl) alertEl.innerHTML='<div class="alert alert-e">❌ Product name is required.</div>';
+    return;
+  }
+ 
+  let hash = hashIn;
+  if(!hash){
+    const enc = new TextEncoder().encode(name+batch+Date.now());
+    const buf = await crypto.subtle.digest('SHA-256',enc);
+    hash = '0x'+Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+ 
+  // Validate bytes32
+  if(!/^0x[0-9a-fA-F]{64}$/.test(hash)){
+    if(alertEl) alertEl.innerHTML='<div class="alert alert-e">❌ Invalid hash. Must be 0x followed by 64 hex characters.</div>';
+    return;
+  }
+ 
+  showLoading('Creating product on blockchain...');
+  try{
+    assertParticipantAllowed();
+    if(roleName!=='Manufacturer') throw new Error('Only Manufacturer can create products.');
+    const tx = await contract.createProduct(name, hash);
+    hideLoading();
+    activeTab='products';
+    trackTxInBackground(tx, `Create Product "${name}"`, async()=>{
+      addAuditLog('PRODUCT_CREATED', `Product ${name} created. Tx ${tx.hash}`);
+    });
+  }catch(e){
+    hideLoading();
+    const msg = parseError(e);
+    globalAlerts.push({t:'e',msg:`❌ ${msg}`});
+    activeTab='create';
+    renderDashboard();
+  }
+}
+ 
+function promptMarkShipment(pid){
+  openModal('🚚 Mark For Shipment', `
+    <div class="alert alert-i">ℹ️ Assign a Logistics provider for Product #${pid}. Their address will be granted the Logistics role on-chain.</div>
+    <div class="form-group" style="margin-top:14px;">
+      <label class="form-label">Logistics Wallet Address *</label>
+      <input class="form-input" id="logAddr" placeholder="0x..." />
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="doMarkShipment(${pid})">✔ Confirm</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+    </div>
+    <div id="mfAlerts"></div>
+  `);
+}
+ 
+async function doMarkShipment(pid){
+  const addr = document.getElementById('logAddr')?.value.trim();
+  if(!ethers.isAddress(addr)){
+    const el=document.getElementById('mfAlerts');
+    if(el) el.innerHTML='<div class="alert alert-e">❌ Invalid Ethereum address.</div>';
+    return;
+  }
+  closeModal();
+  showLoading('Marking for shipment...');
+  try{
+    assertParticipantAllowed(pid);
+    if(roleName!=='Manufacturer') throw new Error('Only Manufacturer can mark for shipment.');
+    const tx = await contract.markForShipment(pid, addr);
+    hideLoading();
+    trackTxInBackground(tx, `Mark For Shipment #${pid}`, async()=>{
+      addAuditLog('SHIPMENT_ASSIGNED', `Product #${pid} logistics ${addr}. Tx ${tx.hash}`);
+    });
+  }catch(e){
+    hideLoading();
+    globalAlerts.push({t:'e',msg:`❌ ${parseError(e)}`});
+    renderDashboard();
+  }
+}
+ 
+async function doVerify(){
+  const id = document.getElementById('vId')?.value;
+  const out = document.getElementById('verifyOut');
+  if(!id||Number(id)<1){ if(out) out.innerHTML='<div class="alert alert-e">❌ Enter a valid product ID.</div>'; return; }
+  if(out) out.innerHTML=`<div style="display:flex;align-items:center;gap:8px;color:var(--muted);font-family:var(--mono);font-size:12px;margin-top:14px;"><div class="spin"></div>Fetching from blockchain...</div>`;
+  try{
+    const p   = await contract.verifyProduct(id);
+    const pid = Number(p[0]);
+    if(pid===0){ out.innerHTML='<div class="alert alert-e">❌ Product not found.</div>'; return; }
+    const st   = Number(p[3]);
+    const sn   = STATUS_MAP[st]||'Unknown';
+    const sc   = STATUS_COLOR[sn]||'#4a6078';
+    const flag = sn==='Flagged';
+
+    if(roleName==='Customer'){
+      out.innerHTML=`
+        <div class="card" style="margin-top:14px;margin-bottom:0;">
+          <div class="card-head"><div class="card-title">✅ Product Verification</div></div>
+          <div class="form-label">Status</div>
+          <div class="hash-box" style="margin-bottom:10px;">${sn}</div>
+          <div class="form-label">Owner</div>
+          <div class="hash-box">${p[2]}</div>
+        </div>`;
+      return;
+    }
+ 
+    out.innerHTML=`
+      ${flag?`<div class="flag-banner"><h3>⚠️ Product Flagged</h3><p>This product has been flagged and cannot proceed further in the supply chain.</p></div>`:''}
+      <div class="card" style="margin-top:14px;margin-bottom:0;">
+        <div class="p-id">PRODUCT #${pid}</div>
+        <div class="p-name" style="margin-bottom:12px;">${escHtml(p[1])}</div>
+        <span class="badge b-${sn.toLowerCase()}"><div class="badge-dot" style="background:${sc};"></div>${sn}</span>
+        <div class="form-label" style="margin-top:14px;">Current Owner</div>
+        <div class="hash-box">${p[2]}</div>
+        <div class="form-label" style="margin-top:10px;">Data Hash</div>
+        <div class="hash-box" style="margin-bottom:14px;">${p[4]}</div>
+        <div class="card-title" style="margin-bottom:14px;">📋 Full History</div>
+        <div id="verifyTimeline"><div class="spin"></div></div>
+      </div>`;
+ 
+    // Load history
+    const hist = await contract.getProductHistory(id);
+    const vt   = document.getElementById('verifyTimeline');
+    if(!vt) return;
+    if(!hist.length){ vt.textContent='No history yet.'; return; }
+    let html=`<div class="timeline">`;
+    hist.forEach((log,i)=>{
+      const sn2 = STATUS_MAP[Number(log[0])]||'Unknown';
+      const sc2 = STATUS_COLOR[sn2]||'#4a6078';
+      const fl  = sn2==='Flagged';
+      const co  = sn2==='Completed';
+      const ts  = Number(log[2]);
+      html+=`
+      <div class="tl-item" style="animation-delay:${i*.07}s">
+        <div class="tl-dot" style="border-color:${fl?'var(--red)':co?'var(--green)':'var(--cyan)'}">
+          <div class="tl-dot-inner" style="background:${sc2};"></div>
+        </div>
+        <div class="tl-content">
+          <div class="tl-status"><span class="badge b-${sn2.toLowerCase()}"><div class="badge-dot" style="background:${sc2}"></div>${sn2}</span></div>
+          <div class="tl-addr">By: ${log[1]}</div>
+          <div class="tl-time">${ts?new Date(ts*1000).toLocaleString():'Pending'}</div>
+        </div>
+      </div>`;
+    });
+    vt.innerHTML=html+'</div>';
+  }catch(e){
+    if(out) out.innerHTML=`<div class="alert alert-e">❌ ${e.message}</div>`;
+  }
+}
+ 
+/* ═══════════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════════ */
+function openModal(title,body){
+  document.getElementById('modalTitle').textContent=title;
+  document.getElementById('modalBody').innerHTML=body;
+  document.getElementById('modalBg').style.display='flex';
+}
+function closeModal(){ document.getElementById('modalBg').style.display='none'; }
+function onModalBgClick(e){ if(e.target===e.currentTarget) closeModal(); }
+ 
+/* ═══════════════════════════════════════════════
+   LOADING
+═══════════════════════════════════════════════ */
+function showLoading(msg='Processing...'){
+  document.getElementById('loadingText').textContent=msg;
+  document.getElementById('loadingOverlay').style.display='flex';
+}
+function hideLoading(){ document.getElementById('loadingOverlay').style.display='none'; }
+ 
+/* ═══════════════════════════════════════════════
+   TOAST / ALERTS
+═══════════════════════════════════════════════ */
+function toastError(msg){
+  const d=document.createElement('div');
+  d.className='alert alert-e';
+  d.style.cssText='position:fixed;bottom:24px;right:24px;z-index:999;max-width:420px;box-shadow:0 16px 48px rgba(0,0,0,.5);';
+  d.textContent='❌ '+msg;
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(),5000);
+}
+ 
+/* ═══════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════ */
+function short(addr){ if(!addr) return '—'; return addr.slice(0,6)+'…'+addr.slice(-4); }
+function escHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function getEvidenceLedger(){
+  try{ return JSON.parse(localStorage.getItem(EVIDENCE_LEDGER_KEY) || '[]'); }
+  catch{ return []; }
+}
+function setEvidenceLedger(ledger){
+  localStorage.setItem(EVIDENCE_LEDGER_KEY, JSON.stringify(ledger));
+}
+function getProductEvidence(pid){
+  return getEvidenceLedger().filter(item=>Number(item.pid)===Number(pid));
+}
+function getEvidenceTrail(pid){
+  const trail = getProductEvidence(pid);
+  if(!trail.length) return '<div class="alert alert-i">No local receipts yet for this product.</div>';
+  return `<div class="evidence-grid">${trail.slice().reverse().map(renderEvidenceCard).join('')}</div>`;
+}
+function renderEvidenceCard(item){
+  return `
+    <div class="evidence-card">
+      <div class="evidence-top">
+        <div>
+          <div class="evidence-kind">${escHtml(item.type || 'RECEIPT')}</div>
+          <div class="evidence-title">${escHtml(item.action || 'Action')}</div>
+        </div>
+        <div class="evidence-time">${item.time ? new Date(item.time).toLocaleString() : ''}</div>
+      </div>
+      <div class="evidence-meta">Product #${item.pid}<br/>Role: ${escHtml(item.role || 'Unknown')}<br/>Actor: ${escHtml(item.actor || 'Unknown')}<br/>Status: ${escHtml(item.status || 'Unknown')}</div>
+      ${item.note ? `<div class="proof-box">Reason: ${escHtml(item.note)}</div>` : ''}
+      <div class="proof-box">Proof Hash: ${item.proofHash || 'Pending'}</div>
+      <div class="receipt-pill">Receipt Hash ${short(item.hash || '')}</div>
+    </div>`;
+}
+function getDiscardRecord(pid){
+  return getProductEvidence(pid).find(item=>item.type==='DISCARD') || null;
+}
+function isProductFrozen(pid){
+  return !!getDiscardRecord(pid);
+}
+function getStatusFromMethod(method){
+  const map={
+    qualityCheck:'QualityChecked',
+    packProduct:'Packed',
+    markForShipment:'ForShipment',
+    startShipment:'InTransit',
+    deliverProduct:'Delivered',
+    completeDelivery:'Completed',
+    flagProduct:'Flagged',
+    createProduct:'Created'
+  };
+  return map[method] || 'Unknown';
+}
+async function sha256Hex(text){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return '0x' + Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function addEvidenceRecord(entry){
+  const ledger = getEvidenceLedger();
+  const prevHash = ledger.length ? ledger[ledger.length-1].hash : '0x0';
+  const base = {
+    pid:Number(entry.pid),
+    type:entry.type || 'RECEIPT',
+    action:entry.action || 'Action',
+    note:entry.note || '',
+    txHash:entry.txHash || '',
+    status:entry.status || 'Unknown',
+    role:roleName,
+    actor:account,
+    time:new Date().toISOString(),
+    prevHash,
+  };
+  const hash = await sha256Hex(JSON.stringify(base));
+  const proofHash = await sha256Hex(`${prevHash}|${hash}|${base.pid}|${base.status}|${base.note}|${base.txHash}`);
+  const record = {...base, hash, proofHash, locked:base.type==='DISCARD'};
+  ledger.push(record);
+  setEvidenceLedger(ledger);
+  return record;
+}
+function getFlagNotes(){
+  try{ return JSON.parse(localStorage.getItem(FLAG_NOTES_KEY) || '{}'); }
+  catch{ return {}; }
+}
+function getFlagNote(pid){
+  const notes = getFlagNotes();
+  return notes[String(pid)] || '';
+}
+function setFlagNote(pid, note){
+  const notes = getFlagNotes();
+  notes[String(pid)] = note;
+  localStorage.setItem(FLAG_NOTES_KEY, JSON.stringify(notes));
+}
+
+function loadGovernanceState(){
+  try{
+    const parsed = JSON.parse(localStorage.getItem(GOVERNANCE_KEY) || '{}');
+    governanceState = {
+      systemPaused: !!parsed.systemPaused,
+      blacklist: parsed.blacklist && typeof parsed.blacklist==='object' ? parsed.blacklist : {},
+      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : []
+    };
+  }catch{
+    governanceState = { systemPaused:false, blacklist:{}, auditLogs:[] };
+  }
+}
+
+function saveGovernanceState(){
+  localStorage.setItem(GOVERNANCE_KEY, JSON.stringify(governanceState));
+}
+
+function isSystemPaused(){
+  return !!governanceState.systemPaused;
+}
+
+function isAddressBlacklisted(addr){
+  if(!addr) return false;
+  return !!governanceState.blacklist[String(addr).toLowerCase()];
+}
+
+function addAuditLog(action, details){
+  const entry = {
+    time:new Date().toISOString(),
+    action,
+    details: details || '',
+    actor: account || '',
+    role: roleName || 'None'
+  };
+  governanceState.auditLogs.unshift(entry);
+  governanceState.auditLogs = governanceState.auditLogs.slice(0, 250);
+  saveGovernanceState();
+}
+
+function assertParticipantAllowed(pid){
+  if(roleName==='Owner') throw new Error('Owner is governance-only and cannot execute product flow actions.');
+  if(isAddressBlacklisted(account)) throw new Error('Your wallet is blacklisted by owner governance.');
+  if(isSystemPaused()) throw new Error('System is paused by owner emergency control.');
+  if(pid && isProductFrozen(pid)) throw new Error('Compliance freeze is active for this product.');
+}
+
+function canShowParticipantActions(){
+  if(!account) return false;
+  if(!['Manufacturer','Logistics','Retailer','Inspector'].includes(roleName)) return false;
+  if(roleName==='Owner') return false;
+  if(isAddressBlacklisted(account)) return false;
+  if(isSystemPaused()) return false;
+  return true;
+}
+
+function getActiveShipmentCount(){
+  return products.filter((p)=>['ForShipment','InTransit'].includes(p.sName)).length;
+}
+
+async function setSystemPaused(next){
+  if(roleName!=='Owner') throw new Error('Owner role required.');
+  governanceState.systemPaused = !!next;
+  addAuditLog(next ? 'SYSTEM_PAUSED' : 'SYSTEM_RESUMED', next ? 'Owner activated emergency pause.' : 'Owner resumed operations.');
+  saveGovernanceState();
+}
+
+async function setBlacklistAddress(addr, blocked){
+  if(roleName!=='Owner') throw new Error('Owner role required.');
+  if(!ethers.isAddress(addr)) throw new Error('Invalid address.');
+  const key = String(addr).toLowerCase();
+  if(blocked){
+    governanceState.blacklist[key] = true;
+    addAuditLog('BLACKLISTED_ADDRESS', addr);
+  } else {
+    delete governanceState.blacklist[key];
+    addAuditLog('UNBLACKLISTED_ADDRESS', addr);
+  }
+  saveGovernanceState();
+}
+
+function getAuditRows(){
+  return Array.isArray(governanceState.auditLogs) ? governanceState.auditLogs : [];
+}
+
+function parseError(e){
+  if(e.reason) return e.reason;
+  if(e.data?.message) return e.data.message;
+  if(e.message){
+    // Extract revert reason
+    const m=e.message.match(/reason="([^"]+)"/);
+    if(m) return m[1];
+    const m2=e.message.match(/reverted with reason string '([^']+)'/);
+    if(m2) return m2[1];
+    if(e.message.includes('user rejected')) return 'Transaction rejected by user.';
+    return e.message.slice(0,200);
+  }
+  return 'Unknown error';
+}
+</script>
+</body>
+</html>
+ 
